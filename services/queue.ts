@@ -29,7 +29,10 @@ export class ProductionQueue {
   async resume() { await this.store.change(data => { data.queuePaused = false; }); }
   async approve(t: TrackProject, autoUpload = true) {
     if (this.store.data.renderJobs.some(j => j.trackId === t.id && j.kind !== 'THREADS_CLIP' && ['pending','running'].includes(j.state))) throw new Error('此曲目已在渲染佇列。');
-    const flags = { autoUpload, review: 'approved' as const, approvedAt: Date.now(), render: 'pending' as const, publish: 'idle' as const, error: undefined, errorStage: undefined, renderProgress: 0, uploadProgress: 0, uploadUrl: undefined, youtubeId: undefined };
+    if (t.review === 'approved' && t.render === 'completed' && t.publish !== 'completed' && (t.uploadUrl || t.youtubeId)) {
+      throw new Error('此版本有尚未完成的上傳。請到 Queue 重試原工作，避免重複上傳。');
+    }
+    const flags = { autoUpload, uploadedBytes: 0, uploadExpired: undefined, review: 'approved' as const, approvedAt: Date.now(), render: 'pending' as const, publish: 'idle' as const, error: undefined, errorStage: undefined, renderProgress: 0, uploadProgress: 0, uploadUrl: undefined, youtubeId: undefined };
     const job: RenderJob = { id: crypto.randomUUID(), trackId: t.id, kind: t.kind === 'mv' ? 'MV_MASTER' : 'ALBUM_MASTER', enqueuedAt: Date.now(), state: 'pending', progress: 0, snapshot: this.snapshot({ ...t, ...flags }), album: this.album(t) };
     await this.store.change(data => { const track = findTrack(data, t.id); if (!track) throw new Error('曲目已不存在。'); Object.assign(track, flags); data.renderJobs.push(job); });
   }
@@ -47,10 +50,14 @@ export class ProductionQueue {
     this.controllers.get(`publish:${id}`)?.abort(); const t = this.store.track(id); if (t && ['pending','running'].includes(t.publish)) await this.store.patchTrack(id, { publish: 'cancelled' });
   }
   async retryJob(id: string) { const job = this.store.data.renderJobs.find(j => j.id === id); if (!job || !['error','cancelled'].includes(job.state)) return; if (!job.snapshot) throw new Error('請重新校稿並加入佇列。'); await this.patchJob(id, { state: 'pending', enqueuedAt: Date.now(), progress: 0, error: undefined }); }
-  async retry(id: string) {
+  async retry(id: string, restartExpired = false) {
     const t = this.store.track(id); if (!t || t.render === 'running' || t.publish === 'running') return;
+    if (t.uploadExpired && !restartExpired) return;
     const output = t.outputKey && t.render === 'completed' ? await getMedia(t.outputKey) : undefined;
-    if (output) { await this.store.patchTrack(id, { error: undefined, errorStage: undefined, publish: t.autoUpload === false ? 'idle' : 'pending' }); return; }
+    if (output) { await this.store.patchTrack(id, {
+      ...(t.uploadExpired && restartExpired ? { uploadUrl: undefined, uploadExpired: undefined, uploadProgress: 0, uploadedBytes: 0 } : {}),
+      error: undefined, errorStage: undefined, publish: t.autoUpload === false ? 'idle' : 'pending' }); return; }
+    if (t.uploadUrl || t.youtubeId) throw new Error('已保存的影片不存在，請先在 YouTube Studio 確認結果，避免重複上傳。');
     const job = [...this.store.data.renderJobs].reverse().find(j => j.trackId === id && j.kind !== 'THREADS_CLIP' && ['error','cancelled'].includes(j.state));
     if (job) await this.retryJob(job.id); else await this.approve(t, t.autoUpload !== false);
   }

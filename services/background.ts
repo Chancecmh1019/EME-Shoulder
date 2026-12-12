@@ -1,5 +1,5 @@
 import { MeshGradientRenderer } from '@applemusic-like-lyrics/core';
-// Version-locked boundary adapter. AMLL 0.6.0 owns shaders, texture processing,
+// Version-locked boundary adapter. AMLL 0.7.2 owns shaders, texture processing,
 // mesh and GL resources; this adapter owns time and deterministic control points.
 interface MeshInternals {
   requestTick: () => void; disconnectResizeObserver: () => void;
@@ -15,7 +15,9 @@ export class AlbumBackground {
     this.renderer = new MeshGradientRenderer(this.canvas);
     this.renderer.pause();
     this.internal = this.renderer as unknown as MeshInternals;
-    if (typeof this.internal.onRedraw !== 'function' || !Array.isArray(this.internal.meshStates)) { this.renderer.dispose(); throw new Error('AMLL adapter version mismatch'); }
+    if (typeof this.internal.onRedraw !== 'function' || typeof this.internal.onResize !== 'function' ||
+        typeof this.internal.disconnectResizeObserver !== 'function' || typeof this.internal.requestTick !== 'function' ||
+        !Array.isArray(this.internal.meshStates)) { this.renderer.dispose(); throw new Error('AMLL adapter version mismatch'); }
     this.internal.requestTick = () => {}; this.internal.disconnectResizeObserver();
     this.renderer.setManualControl(true); this.renderer.setLowFreqVolume(0);
     this.internal.onResize(960, 540);

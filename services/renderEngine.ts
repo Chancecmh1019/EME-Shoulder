@@ -1,7 +1,7 @@
 import { Input, BlobSource, ALL_FORMATS, Output, Mp4OutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioSampleSource, AudioSample, AudioBufferSink, CanvasSink, canEncodeVideo, canEncodeAudio } from 'mediabunny';
 import type { AlbumProject, ClipRange, TrackProject, VisualConfig } from '../types';
 import { BookletScene, drawSubtitles, thumbnailTime, loadSceneFonts } from './scene';
-import { getMedia, putMedia } from './storage';
+import { commitRenderedFile, getMedia, putMedia } from './storage';
 import { checkAbort } from './cancellation';
 export { checkAbort } from './cancellation';
 export async function makeThumbnail(track: TrackProject, album: Pick<AlbumProject, 'id' | 'artworkKey' | 'visual'>): Promise<Blob> {
@@ -67,8 +67,14 @@ export async function renderTrack(track: TrackProject, album: Pick<AlbumProject,
       while (nextAudio && !nextAudio.done) { checkAbort(signal); await addAudio(); }
     } finally { await iterator?.return?.(); }
     video.close(); audio?.close(); checkAbort(signal); await output.finalize();
-    const blob = tempHandle ? await tempHandle.getFile() : new Blob([(target as BufferTarget).buffer!], { type: 'video/mp4' });
-    const outputKey = `${track.id}/${range ? 'threads' : 'output'}/${crypto.randomUUID()}`; await putMedia(outputKey, blob); onProgress(100); return outputKey;
+    const outputKey = `${track.id}/${range ? 'threads' : 'output'}/${crypto.randomUUID()}`;
+    if (tempHandle) {
+      await commitRenderedFile(outputKey, tempHandle);
+      tempName = undefined; // Stored output now owns this file; only discard uncommitted temps below.
+    } else {
+      await putMedia(outputKey, new Blob([(target as BufferTarget).buffer!], { type: 'video/mp4' }));
+    }
+    onProgress(100); return outputKey;
   } catch (e) { await output?.cancel().catch(() => {}); throw e; }
   finally { input.dispose(); scene?.dispose(); canvas.width = canvas.height = 1; if (root && tempName) await root.removeEntry(tempName).catch(() => {}); }
 }

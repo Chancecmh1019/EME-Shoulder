@@ -15,8 +15,37 @@ async function operation<T>(store: string, mode: IDBTransactionMode, action: (s:
   });
 }
 export const putMedia = (key: string, blob: Blob) => operation<void>('media', 'readwrite', s => s.put(blob, key));
-export const getMedia = (key: string) => operation<Blob | undefined>('media', 'readonly', s => s.get(key));
-export const deleteMedia = (key: string) => operation<void>('media', 'readwrite', s => s.delete(key));
+// An IndexedDB File can still refer to its OPFS backing file. Persist ownership
+// instead of copying a large MP4 into memory or deleting its bytes after export.
+type RenderFile = { kind: 'render-opfs-v1'; name: string };
+type Media = Blob | RenderFile;
+const readMedia = (key: string) => operation<Media | undefined>('media', 'readonly', s => s.get(key));
+const isRenderFile = (value: Media | undefined): value is RenderFile =>
+  !!value && !(value instanceof Blob) && value.kind === 'render-opfs-v1' && /^render-[\w-]+\.mp4$/.test(value.name);
+const missingFile = (error: unknown) => error instanceof DOMException && error.name === 'NotFoundError';
+
+export async function commitRenderedFile(key: string, file: FileSystemFileHandle) {
+  const ref: RenderFile = { kind: 'render-opfs-v1', name: file.name };
+  if (!isRenderFile(ref) || !(await file.getFile()).size) throw new Error('匯出的 MP4 無效。');
+  await operation('media', 'readwrite', s => s.add(ref, key));
+}
+export async function getMedia(key: string): Promise<Blob | undefined> {
+  const media = await readMedia(key);
+  if (media instanceof Blob) return media; // Existing projects and non-OPFS browsers.
+  if (!isRenderFile(media)) return undefined;
+  try {
+    const root = await navigator.storage.getDirectory();
+    return await (await root.getFileHandle(media.name)).getFile();
+  } catch (error) { if (missingFile(error)) return undefined; throw error; }
+}
+export async function deleteMedia(key: string) {
+  const media = await readMedia(key);
+  if (isRenderFile(media)) {
+    try { await (await navigator.storage.getDirectory()).removeEntry(media.name); }
+    catch (error) { if (!missingFile(error)) throw error; }
+  }
+  await operation<void>('media', 'readwrite', s => s.delete(key));
+}
 export const saveLibrary = (data: Library) => operation<void>('state', 'readwrite', s => s.put(data, 'library'));
 export async function loadLibrary(): Promise<Library> {
   const library = await operation<Library | undefined>('state', 'readonly', s => s.get('library')) ?? emptyLibrary();
