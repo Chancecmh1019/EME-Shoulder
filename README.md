@@ -33,14 +33,14 @@ Multiline text is supported inside an item. SRT is used for the independent MV s
 
 ### Optional AMLL proofreading
 
-In an album track, open **AMLL 逐字校對** below the normal audio player. The native AMLL DOM lyric player follows the same media clock and track offset. Click a line to seek. Spring/scale, blur, and hiding passed lines are optional; spring/scale starts off when reduced motion is requested.
+In an album track, open AMLL Word-by-Word Proofread below the standard audio player. The native AMLL DOM lyric player syncs with the same media clock and track offset. Click any line to seek. Spring/scale, blur, and hiding passed lines are optional; spring/scale is disabled by default when reduced motion is enabled.
 
 | Action | Result |
 | --- | --- |
 | Open the panel | Preview the project's line-timed original and translation. No word timing is invented. |
-| 載入參考檔 | Local, temporary preview via AMLL lyric 1.1.0 and TTML 1.0.1: TTML, enhanced LRC, ESLRC, LRC A2, SPL, YRC, plaintext QRC, LYL, LYS and LQE. UTF-8, ≤1 MiB, ≤3,000 rows and ≤30,000 timed tokens. TTML prefers Traditional Chinese when available; supported cues can include dual vocals, background vocals, romanization and ruby. Same-time plain LRC translation lines are paired. No decryption. |
-| 下載 TTML | Generate TTML without the project-wide offset; translations in newly generated documents are tagged zh-Hant. If a TTML reference is loaded, download the original to retain alternate languages and metadata. |
-| 套用為逐行歌詞 | After confirmation only, replace project lyrics with original text, translation and line starts; return to Needs Review. Each cue ends at the next start or the track end. Reject overlapping lines, background vocals and invalid timing. Word timings, romanization, ruby and duet styling stay out of the line-based MP4. |
+| Load reference file | Local, temporary preview via AMLL lyric 1.1.0 and TTML 1.0.1: TTML, enhanced LRC, ESLRC, LRC A2, SPL, YRC, plaintext QRC, LYL, LYS and LQE. UTF-8, ≤1 MiB, ≤3,000 rows and ≤30,000 timed tokens. TTML prefers Traditional Chinese when available; supported cues can include dual vocals, background vocals, romanization and ruby. Same-time plain LRC translation lines are paired. No decryption. |
+| Download TTML | Generate TTML without the project-wide offset; translations in newly generated documents are tagged zh-Hant. If a TTML reference is loaded, download the original to retain alternate languages and metadata. |
+| Apply as line-by-line lyrics | After confirmation only, replace project lyrics with original text, translation and line starts; return to Needs Review. Each cue ends at the next start or the track end. Reject overlapping lines, background vocals and invalid timing. Word timings, romanization, ruby and duet styling stay out of the line-based MP4. |
 | Close, navigate away or switch tracks | Release the temporary reference and DOM player. Keep the original file. Ordinary LRC import, LRC Lab, MV subtitles and existing MP4 layout are independent. |
 
 This uses the browser player and mesh renderer, not alternative Pixi/Isolation/Titanium rendering backends, framework wrappers or platform-specific desktop/mobile integrations. The optional DOM player is not captured into production video.
