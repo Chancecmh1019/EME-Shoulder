@@ -65,7 +65,7 @@ export async function extractMetadataFromAudio(file: File): Promise<{ metadata: 
   let parsed;
   try { parsed = await parseBlob(file, { duration: true }); } catch { return { metadata, lyrics: [] }; }
   const c = parsed.common;
-  Object.assign(metadata, { title: c.title || metadata.title, artist: c.artist || metadata.artist, album: c.album || '', albumArtist: c.albumartist || '', discNumber: c.disk?.no ?? undefined, trackNumber: c.track?.no ?? undefined, duration: parsed.format.duration || 0 });
+  Object.assign(metadata, { title: c.title || metadata.title, artist: c.artist || metadata.artist, album: c.album || '', albumArtist: c.albumArtist || '', discNumber: c.discNumber, trackNumber: c.trackNumber, duration: parsed.format.duration || 0 });
   const picture = c.picture?.[0];
   const artwork = picture ? new Blob([new Uint8Array(picture.data)], { type: picture.format }) : undefined;
   const candidates: string[] = [];
