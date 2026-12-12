@@ -21,7 +21,7 @@ export interface TrackProject extends SongMetadata {
   review: 'needs-lyrics' | 'needs-review' | 'approved'; thumbnailSeed: number;
   titleOverride?: string; descriptionOverride?: string; privacy: 'private' | 'unlisted' | 'public';
   render: JobState; publish: JobState; renderProgress: number; uploadProgress: number;
-  outputKey?: string; thumbnailKey?: string; youtubeId?: string; uploadUrl?: string; uploadedBytes?: number;
+  outputKey?: string; thumbnailKey?: string; youtubeId?: string; uploadUrl?: string; uploadExpired?: boolean; uploadedBytes?: number;
   error?: string; errorStage?: 'import' | 'render' | 'publish'; approvedAt?: number; autoUpload?: boolean;
   threads?: ThreadsClipState;
 }

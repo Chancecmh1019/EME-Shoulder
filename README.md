@@ -4,7 +4,7 @@ The browser-based production workspace behind EMBRASEA Music Entertainment's Tra
 
 EME Shoulder brings translation preparation, album review, CD-Booklet lyric videos, MV subtitles, publishing assets, and YouTube delivery into one workspace. It also produces promotional excerpts for manual publication on Threads. Media processing takes place in the browser; a small server layer handles Google authorization and YouTube upload coordination.
 
-The production model centers on line-by-line timing, human-reviewed translations, album projects, deterministic visual state, and a consistent channel identity. It does not include a generative AI service, TTML, or word-by-word lyric timing.
+The production model centers on line-by-line timing, human-reviewed translations, album projects, deterministic visual state, and a consistent channel identity. It does not include a generative AI service. Optional word-timed AMLL proofreading is separate from the line-based video renderer.
 
 ## Product philosophy
 
@@ -29,7 +29,21 @@ Correction addresses malformed or joined timestamps, ordering, whitespace, optio
 
 EME Shoulder intentionally uses **line-by-line LRC** for CD-Booklet videos. One timed item contains an original lyric and an optional Traditional Chinese translation. Matching original and translation lines form one bilingual visual unit and share timing and depth state.
 
-Multiline text is supported inside an item. It does not introduce word-level synchronization. TTML is not supported. SRT is used for the independent MV subtitle workflow.
+Multiline text is supported inside an item. SRT is used for the independent MV subtitle workflow.
+
+### Optional AMLL proofreading
+
+In an album track, open **AMLL 逐字校對** below the normal audio player. The native AMLL DOM lyric player follows the same media clock and track offset. Click a line to seek. Spring/scale, blur, and hiding passed lines are optional; spring/scale starts off when reduced motion is requested.
+
+| Action | Result |
+| --- | --- |
+| Open the panel | Preview the project's line-timed original and translation. No word timing is invented. |
+| 載入參考檔 | Local, temporary preview via AMLL lyric 1.1.0 and TTML 1.0.1: TTML, enhanced LRC, ESLRC, LRC A2, SPL, YRC, plaintext QRC, LYL, LYS and LQE. UTF-8, ≤1 MiB, ≤3,000 rows and ≤30,000 timed tokens. TTML prefers Traditional Chinese when available; supported cues can include dual vocals, background vocals, romanization and ruby. Same-time plain LRC translation lines are paired. No decryption. |
+| 下載 TTML | Generate TTML without the project-wide offset; translations in newly generated documents are tagged zh-Hant. If a TTML reference is loaded, download the original to retain alternate languages and metadata. |
+| 套用為逐行歌詞 | After confirmation only, replace project lyrics with original text, translation and line starts; return to Needs Review. Each cue ends at the next start or the track end. Reject overlapping lines, background vocals and invalid timing. Word timings, romanization, ruby and duet styling stay out of the line-based MP4. |
+| Close, navigate away or switch tracks | Release the temporary reference and DOM player. Keep the original file. Ordinary LRC import, LRC Lab, MV subtitles and existing MP4 layout are independent. |
+
+This uses the browser player and mesh renderer, not alternative Pixi/Isolation/Titanium rendering backends, framework wrappers or platform-specific desktop/mobile integrations. The optional DOM player is not captured into production video.
 
 ## Album workspace
 
@@ -47,7 +61,7 @@ The composition draws from editorial CD booklets, full-screen music players, and
 
 ### Background environment
 
-The background integrates the pinned `@applemusic-like-lyrics/core` 0.6.0 package from [Apple Music-like Lyrics (AMLL)](https://github.com/amll-dev/applemusic-like-lyrics). `services/background.ts` adapts its mesh renderer to album artwork and an explicit source-time clock, with fixed mesh control and no accumulated playback history. AMLL supplies the background renderer; EME Shoulder owns the composition, lyric layout, and production workflow.
+The background integrates the pinned `@applemusic-like-lyrics/core` 0.7.2 package from [Apple Music-like Lyrics (AMLL)](https://github.com/amll-dev/applemusic-like-lyrics). `services/background.ts` adapts its mesh renderer to album artwork and an explicit source-time clock, with fixed mesh control and no accumulated playback history. AMLL supplies the background renderer and separate interactive proofreader; EME Shoulder owns the video composition, lyric layout, and production workflow.
 
 AMLL core is AGPL-3.0-only. This repository is distributed under AGPL-3.0-only and retains its source-availability and third-party notices.
 
@@ -138,7 +152,7 @@ Publication remains subject to owner authorization, API permissions and quotas, 
 
 EME Shoulder is designed for Vercel: Vite builds the browser application, and lightweight `api/` functions handle authorization, token refresh, upload-session creation, and status queries. Large video bodies go directly to Google rather than through serverless functions. Local Vite development exposes the same handlers; static preview alone does not provide the API layer.
 
-Deployment configuration is documented separately in [DEPLOYMENT.md](DEPLOYMENT.md). The repository targets Node.js 22.x. Its build performs TypeScript checking before producing the bundle.
+Deployment configuration is documented separately in [DEPLOYMENT.md](DEPLOYMENT.md). The repository targets Node.js 22.x (22.12.0 or later in this major for Vite 8). Its build performs TypeScript checking before producing the bundle.
 
 | Domain | Main modules and technologies |
 | --- | --- |

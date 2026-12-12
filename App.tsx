@@ -7,6 +7,7 @@ import { ProductionProtection } from './components/ProductionProtection';
 import { id, parseSRT } from './utils/parsers';
 import { trackStatus, type TrackProject } from './types';
 import { putMedia } from './services/storage';
+import { LiveUploadPercent } from './components/UploadStatus';
 import './index.css';
 const Workspace = lazy(() => import('./components/Workspace').then(m => ({ default: m.Workspace })));
 const QueueView = lazy(() => import('./components/QueueView').then(m => ({ default: m.QueueView })));
@@ -23,7 +24,9 @@ export default function App() {
   const queueRef = useRef<ProductionQueue>(null), importer = useRef<HTMLInputElement>(null), mvImporter = useRef<HTMLInputElement>(null);
   const report = (text: string) => setMessage(text);
   useEffect(() => { if (!labOpen) return; const previous = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = previous; }; }, [labOpen]);
-  useEffect(() => { let alive = true; void store.load().then(() => { if (!alive) return; queueRef.current = new ProductionQueue(store); setAlbumId(store.data.lastAlbumId ?? ''); setTrackId(store.data.lastTrackId ?? ''); setReady(true); }).catch(e => report(`無法開啟本機資料庫：${e.message}`)); const onHash = () => { if (location.hash === '#/lab') setLabOpen(true); else setPage(currentPage()); }; window.addEventListener('hashchange', onHash); return () => { alive = false; queueRef.current?.dispose(); window.removeEventListener('hashchange', onHash); }; }, []);
+  useEffect(() => { let alive = true; void store.load().then(() => { if (!alive) return; queueRef.current = new ProductionQueue(store); setAlbumId(store.data.lastAlbumId ?? ''); setTrackId(store.data.lastTrackId ?? ''); setReady(true); }).catch(e => report(`無法開啟本機資料庫：${e.message}`)); const onHash = () => { if (location.hash === '#/lab') setLabOpen(true); else { setLabOpen(false); setPage(currentPage()); } }; window.addEventListener('hashchange', onHash); return () => { alive = false; queueRef.current?.dispose(); window.removeEventListener('hashchange', onHash); }; }, []);
+  // Reset only on a route change, never on render/upload progress updates.
+  React.useLayoutEffect(() => { window.scrollTo(0, 0); }, [page]);
   const navigate = (p: Page) => { location.hash = `/${p}`; setPage(p); };
   const select = (a: string, t?: string) => { setAlbumId(a); setTrackId(t ?? ''); void store.change(d => { d.lastAlbumId = a; d.lastTrackId = t; }).catch(e => report(e.message)); };
   const album = library.albums.find(a => a.id === albumId) ?? library.albums[0]; const track = album?.tracks.find(t => t.id === trackId) ?? album?.tracks[0]; const mv = library.mv.find(t => t.id === mvId) ?? library.mv[0];
@@ -60,7 +63,7 @@ export default function App() {
       {page === 'queue' && <QueueView store={store} queue={queueRef.current!} report={report}/>}{page === 'settings' && <Settings report={report}/>}
     </Suspense>}
     {labOpen && ready && <div className="correction-modal lab-modal" role="dialog" aria-modal="true" aria-label="LRC Lab 歌詞校正彈窗" onKeyDown={e => { if (e.key === 'Escape') setLabOpen(false); if (e.key === 'Tab') { const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea, select, a[href], summary')]; const first = items[0], last = items[items.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } } }}><div className="correction-dialog lab-dialog"><div className="dialog-top"><small>LRC LAB / 歌詞校正</small><button autoFocus aria-label="關閉 LRC Lab" onClick={() => { setLabOpen(false); if (location.hash === '#/lab') location.hash = '/home'; }}>×</button></div><Suspense fallback={<p>準備歌詞工具…</p>}><LrcLab store={store} report={report}/></Suspense></div></div>}
-    {active.length > 0 && <a href="#/queue" className="bottom-queue">{active.map(t => <span key={t.id}>{t.title} · {t.threads?.render === 'running' ? 'Threads Rendering' : trackStatus(t)} · {Math.round(t.render === 'running' ? t.renderProgress : t.threads?.render === 'running' ? t.threads.renderProgress : t.uploadProgress)}%</span>)}<span>檢視 Queue ↗</span></a>}
+    {active.length > 0 && <a href="#/queue" className="bottom-queue">{active.map(t => <span key={t.id}>{t.title} · {t.threads?.render === 'running' ? 'Threads Rendering' : trackStatus(t)} · {t.render === 'running' ? Math.round(t.renderProgress) : t.threads?.render === 'running' ? Math.round(t.threads.renderProgress) : <LiveUploadPercent track={t}/>}%</span>)}<span>檢視 Queue ↗</span></a>}
     {busy && <div className="busy-overlay" role="status" aria-live="polite"><span className="loading-ring"/><h2>{busy}</h2><p>素材留在你的瀏覽器內。</p></div>}
   </div>;
 }
