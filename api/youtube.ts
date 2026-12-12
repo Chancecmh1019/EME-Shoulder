@@ -13,7 +13,12 @@ export default async function handler(req: any, res: any) {
     if (req.query.action === 'status') {
       const size = Number(req.body.size); if (!Number.isSafeInteger(size) || size <= 0) throw new Error('Invalid media size');
       const r = await fetch(uploadUrl(req.body.url), { method: 'PUT', headers: { ...authorization, 'Content-Range': `bytes */${size}`, 'Content-Length': '0' }, redirect: 'manual' });
-      if (r.status === 308) return res.json({ bytes: Number(r.headers.get('Range')?.match(/-(\d+)$/)?.[1] ?? -1) + 1 });
+      if (r.status === 308) {
+        const range = r.headers.get('Range');
+        const bytes = range === null ? 0 : Number(range.match(/^bytes=0-(\d+)$/i)?.[1]) + 1;
+        if (!Number.isSafeInteger(bytes) || bytes > size) throw new Error('Invalid upload range');
+        return res.json({ bytes, retryAfter: r.headers.get('Retry-After') });
+      }
       if (r.status === 404 || r.status === 410) return res.json({ expired: true });
       if (!r.ok) throw new Error(`Upload recovery failed (${r.status})`);
       const video = await r.json(); return res.json({ id: video.id, bytes: size });
