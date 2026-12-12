@@ -12,8 +12,10 @@ import { LyricsWorkbench } from './LyricsWorkbench';
 import { LyricOffset } from './LyricOffset';
 import { ThreadsClip } from './ThreadsClip';
 import { serializeLRC, serializeSRT } from '../utils/parsers';
+const AMLLReview = React.lazy(() => import('./AMLLReview'));
 export function Workspace({ album, track, store, queue, onSelect, onApproved, report }: { album?: AlbumProject; track: TrackProject; store: LibraryStore; queue: ProductionQueue; onSelect: (id: string) => void; onApproved: () => void; report: (message: string) => void }) {
   const media = useRef<HTMLMediaElement>(null), [time, setTime] = useState(0), [tab, setTab] = useState<'lyrics' | 'publish' | 'visual'>('lyrics'), [busy, setBusy] = useState(false), [correction, setCorrection] = useState(false), [reviewMode, setReviewMode] = useState<'bulk' | 'lines'>('bulk'), [clipRange, setClipRange] = useState<ClipRange>();
+  const [reviewTrack, setReviewTrack] = useState<string>();
   const locked = ['pending', 'running'].includes(track.render) || ['pending', 'running'].includes(track.publish);
   const view = album ?? { id: track.id, artworkKey: track.artworkKey, visual: defaultVisual };
   const patch = (data: Partial<TrackProject>) => { void store.patchTrack(track.id, { ...data, review: data.lyrics ? data.lyrics.length ? 'needs-review' : 'needs-lyrics' : 'needs-review' }).catch(e => report(e.message)); };
@@ -42,6 +44,14 @@ export function Workspace({ album, track, store, queue, onSelect, onApproved, re
     </aside>
     <main className="work-center"><div className="track-heading"><div><small>{track.kind === 'mv' ? 'SUBTITLE REVIEW' : 'TRACK REVIEW'}</small><h1>{track.title}</h1><p>{track.artist} <span> / </span> {track.album}</p></div><span className="status-pill">{trackStatus(track)}</span></div>
       <Preview key={track.id} track={track} album={view} onTime={setTime} mediaRef={media} range={clipRange}/>
+      {track.kind === 'lyric' && <section aria-label="AMLL 校對">
+        <button aria-expanded={reviewTrack === track.id} onClick={() => setReviewTrack(reviewTrack === track.id ? undefined : track.id)}>
+          {reviewTrack === track.id ? '關閉 AMLL 校對' : 'AMLL 逐字校對'}
+        </button>
+        {reviewTrack === track.id && <React.Suspense fallback={<p className="caption">載入 AMLL…</p>}>
+          <AMLLReview key={track.id} track={track} media={media} locked={locked || busy} onApply={lyrics => store.patchTrack(track.id, { lyrics, review: 'needs-review' })}/>
+        </React.Suspense>}
+      </section>}
       <div className="production-bar"><div><strong>完成校稿，交給 Shoulder。</strong><small>{track.privacy === 'private' ? 'Private' : track.privacy} · YouTube · 依序渲染，上傳可同時進行</small></div><button className="primary" disabled={locked || busy} onClick={() => void approve()}>{busy ? '確認頻道…' : 'Approve, Render & Upload'} <span>↗</span></button></div>
       <div className="export-local"><button disabled={locked || busy} onClick={() => void exportOnly()}>僅匯出影片 · 60 FPS</button><small>完成後在 Queue 下載，或接續上傳 YouTube。</small></div>
       {track.error && <p className="error" role="alert">{track.error}</p>}

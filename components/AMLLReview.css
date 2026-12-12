@@ -1,0 +1,8 @@
+.amll-review { margin-block: .8rem; overflow-wrap: anywhere; }
+.amll-review .amll-screen {
+  --amll-lp-font-size: clamp(18px, 2.4vw, 29px);
+  position: relative; isolation: isolate; height: clamp(230px, 40vh, 420px);
+  background: linear-gradient(125deg, #142837, #302632); border-radius: 14px; overflow: hidden;
+}
+.amll-review .amll-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-block: .6rem; }
+.amll-review .amll-tools [aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
